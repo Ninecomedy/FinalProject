@@ -18,6 +18,7 @@ public class BattleManager : MonoBehaviour
     public Button defendButton;
     public Button skillButton;
     public TMP_Text enemyStatusText;
+    public TMP_Text playerStatusText;
 
     [Header("Hide During Battle")]
     public GameObject movementUI;
@@ -73,7 +74,8 @@ public class BattleManager : MonoBehaviour
             attackButton,
             defendButton,
             skillButton,
-            enemyStatusText
+            enemyStatusText,
+            playerStatusText
         );
 
         battleFeedbackManager = new BattleFeedbackManager(
@@ -135,6 +137,7 @@ public class BattleManager : MonoBehaviour
         battleUIManager.UpdateHP(playerData, battleSession.EnemyCurrentHP, battleSession.EnemyMaxHP);
         RefreshSkillUI();
         battleUIManager.UpdateEnemyStatus(turnManager.GetEnemyAttackDebuffPercent(), turnManager.GetEnemyAttackDebuffTurns());
+        battleUIManager.UpdatePlayerStatus(turnManager.GetPlayerDefenseDebuffPercent(), turnManager.GetPlayerDefenseDebuffTurns());
         battleUIManager.ShowPlayerTurn(CanUseActiveSkill());
 
         return true;
@@ -154,7 +157,9 @@ public class BattleManager : MonoBehaviour
             return;
 
         turnManager.SetDefending();
+        turnManager.CompletePlayerTurn();
         battleUIManager.ShowDefending();
+        battleUIManager.UpdatePlayerStatus(turnManager.GetPlayerDefenseDebuffPercent(), turnManager.GetPlayerDefenseDebuffTurns());
         StartCoroutine(EnemyTurnRoutine());
     }
 
@@ -197,6 +202,8 @@ public class BattleManager : MonoBehaviour
             yield break;
         }
 
+        turnManager.CompletePlayerTurn();
+        battleUIManager.UpdatePlayerStatus(turnManager.GetPlayerDefenseDebuffPercent(), turnManager.GetPlayerDefenseDebuffTurns());
         yield return new WaitForSeconds(battleFeedbackManager.HitDelay);
         StartCoroutine(EnemyTurnRoutine());
     }
@@ -238,6 +245,8 @@ public class BattleManager : MonoBehaviour
             yield break;
         }
 
+        turnManager.CompletePlayerTurn();
+        battleUIManager.UpdatePlayerStatus(turnManager.GetPlayerDefenseDebuffPercent(), turnManager.GetPlayerDefenseDebuffTurns());
         yield return new WaitForSeconds(battleFeedbackManager.HitDelay);
         StartCoroutine(EnemyTurnRoutine());
     }
@@ -248,6 +257,12 @@ public class BattleManager : MonoBehaviour
 
         yield return new WaitForSeconds(enemyThinkDelay);
 
+        if (enemyAI.ShouldUseHeal(battleSession))
+        {
+            yield return StartCoroutine(EnemyHealRoutine());
+            yield break;
+        }
+
         battleFeedbackManager.PlayEnemyAttack(battleSession.EnemyAnimator);
         yield return new WaitForSeconds(battleFeedbackManager.AttackDelay);
 
@@ -256,25 +271,82 @@ public class BattleManager : MonoBehaviour
         if (playerTransform != null)
             StartCoroutine(battleFeedbackManager.HitShake(playerTransform));
 
-        int damage = enemyAI.ExecuteAttack(
+        bool appliedDecay = !turnManager.HasPlayerDefenseDebuff() && enemyAI.ShouldApplyDecay(battleSession);
+
+        if (appliedDecay && battleSession != null && battleSession.EnemyData != null)
+            turnManager.ApplyPlayerDefenseDebuff(
+                battleSession.EnemyData.playerDefenseDebuffPercent,
+                battleSession.EnemyData.playerDefenseDebuffTurns
+            );
+
+        EnemyAttackResult attackResult = enemyAI.ExecuteAttack(
+            battleSession,
             playerData,
-            battleSession.EnemyAttack,
             turnManager.ConsumeDefend(),
-            turnManager.GetEnemyAttackDebuffPercent()
+            turnManager.GetEnemyAttackDebuffPercent(),
+            turnManager.GetPlayerDefenseDebuffPercent(),
+            appliedDecay
         );
 
-        playerData.currentHP = Mathf.Max(0, playerData.currentHP - damage);
+        playerData.currentHP = Mathf.Max(0, playerData.currentHP - attackResult.Damage);
         turnManager.CompleteEnemyTurn();
+        battleSession.AdvanceEnemyTurn();
 
-        battleFeedbackManager.ShowDamage(damage, playerTransform, DamageType.Player);
+        battleFeedbackManager.ShowDamage(attackResult.Damage, playerTransform, DamageType.Player);
+
+        if (attackResult.IsCritical && playerTransform != null)
+        {
+            string critText = battleSession != null && battleSession.EnemyData != null && !string.IsNullOrEmpty(battleSession.EnemyData.critStatusText)
+                ? battleSession.EnemyData.critStatusText
+                : "CRIT!";
+
+            battleFeedbackManager.ShowStatusText(critText, playerTransform, new Color(1f, 0.82f, 0.2f));
+        }
+
+        if (attackResult.AppliedDecay && playerTransform != null)
+        {
+            string decayText = battleSession != null && battleSession.EnemyData != null && !string.IsNullOrEmpty(battleSession.EnemyData.decayStatusText)
+                ? battleSession.EnemyData.decayStatusText
+                : "DECAY";
+
+            battleFeedbackManager.ShowStatusText(decayText, playerTransform, new Color(0.55f, 0.95f, 0.7f));
+        }
+
         battleUIManager.UpdateHP(playerData, battleSession.EnemyCurrentHP, battleSession.EnemyMaxHP);
         battleUIManager.UpdateEnemyStatus(turnManager.GetEnemyAttackDebuffPercent(), turnManager.GetEnemyAttackDebuffTurns());
+        battleUIManager.UpdatePlayerStatus(turnManager.GetPlayerDefenseDebuffPercent(), turnManager.GetPlayerDefenseDebuffTurns());
 
         if (playerData.currentHP <= 0)
         {
             yield return StartCoroutine(HandleDefeatRoutine());
             yield break;
         }
+
+        yield return new WaitForSeconds(battleFeedbackManager.HitDelay);
+
+        turnManager.BeginPlayerTurn();
+        RefreshSkillUI();
+        battleUIManager.ShowPlayerTurn(CanUseActiveSkill());
+    }
+
+    private IEnumerator EnemyHealRoutine()
+    {
+        battleFeedbackManager.PlayEnemyAttack(battleSession.EnemyAnimator);
+        yield return new WaitForSeconds(battleFeedbackManager.AttackDelay);
+
+        int healedAmount = battleSession.ApplyEnemyHeal(enemyAI.GetHealAmount(battleSession));
+        battleSession.StartEnemyHealCooldown();
+
+        turnManager.ConsumeDefend();
+        turnManager.CompleteEnemyTurn();
+        battleSession.AdvanceEnemyTurn();
+
+        if (healedAmount > 0 && battleSession.CurrentEnemy != null)
+            battleFeedbackManager.ShowStatusText("+" + healedAmount + " HP", battleSession.CurrentEnemy.transform, Color.green);
+
+        battleUIManager.UpdateHP(playerData, battleSession.EnemyCurrentHP, battleSession.EnemyMaxHP);
+        battleUIManager.UpdateEnemyStatus(turnManager.GetEnemyAttackDebuffPercent(), turnManager.GetEnemyAttackDebuffTurns());
+        battleUIManager.UpdatePlayerStatus(turnManager.GetPlayerDefenseDebuffPercent(), turnManager.GetPlayerDefenseDebuffTurns());
 
         yield return new WaitForSeconds(battleFeedbackManager.HitDelay);
 
@@ -291,11 +363,16 @@ public class BattleManager : MonoBehaviour
 
         yield return new WaitForSeconds(battleFeedbackManager.DeathDelay);
 
+        bool hasWonGame = false;
+
         if (GameManager.Instance != null)
-            GameManager.Instance.HandleBattleVictory(battleSession.GoldReward, battleSession.CurrentEnemy);
+            hasWonGame = GameManager.Instance.HandleBattleVictory(battleSession.GoldReward, battleSession.CurrentEnemy);
 
         yield return new WaitForSeconds(battleFeedbackManager.EndBattleDelay);
         EndBattle();
+
+        if (hasWonGame && GameManager.Instance != null)
+            GameManager.Instance.LoadVictoryScene();
     }
 
     private IEnumerator HandleDefeatRoutine()
@@ -327,6 +404,7 @@ public class BattleManager : MonoBehaviour
             skillButton.gameObject.SetActive(false);
 
         battleUIManager.UpdateEnemyStatus(0f, 0);
+        battleUIManager.UpdatePlayerStatus(0f, 0);
         RefreshSkillUI();
         battleSession.Clear();
     }
@@ -336,11 +414,13 @@ public class BattleManager : MonoBehaviour
         if (GameManager.Instance == null)
             return;
 
-        if (playerData == null)
-            playerData = GameManager.Instance.GetPlayerData();
+        PlayerData sharedPlayerData = GameManager.Instance.GetPlayerData();
+        if (sharedPlayerData != null)
+            playerData = sharedPlayerData;
 
-        if (playerTransform == null)
-            playerTransform = GameManager.Instance.GetPlayerTransform();
+        Transform sharedPlayerTransform = GameManager.Instance.GetPlayerTransform();
+        if (sharedPlayerTransform != null)
+            playerTransform = sharedPlayerTransform;
     }
 
     private bool CanUseActiveSkill()

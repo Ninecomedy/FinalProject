@@ -15,4 +15,15 @@ MonoBehaviour:
   enemyName: Skeleton
   maxHP: 50
   attack: 25
-  goldReward: 10
+  goldReward: 50
+  canHeal: 1
+  healAmount: 15
+  healThresholdPercent: 0.5
+  healCooldownTurns: 2
+  critChance: 0
+  critDamageMultiplier: 2
+  critStatusText: CRIT!
+  decayChance: 0
+  playerDefenseDebuffPercent: 0
+  playerDefenseDebuffTurns: 2
+  decayStatusText: DECAY

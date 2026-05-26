@@ -24,10 +24,11 @@ public class DamageCalculator
         return Mathf.Max(1, Mathf.RoundToInt(enemyAttack * (1f - clampedDebuff)));
     }
 
-    public int CalculateEnemyDamage(int enemyAttack, PlayerData playerData, bool isDefending)
+    public int CalculateEnemyDamage(int enemyAttack, PlayerData playerData, bool isDefending, float defenseDebuffPercent = 0f)
     {
         int defense = playerData != null ? playerData.defense : 0;
-        int damage = Mathf.Max(1, enemyAttack - defense);
+        int modifiedDefense = Mathf.RoundToInt(defense * (1f - Mathf.Clamp01(defenseDebuffPercent)));
+        int damage = Mathf.Max(1, enemyAttack - Mathf.Max(0, modifiedDefense));
 
         if (isDefending)
             damage = Mathf.Max(1, Mathf.RoundToInt(damage * 0.25f));

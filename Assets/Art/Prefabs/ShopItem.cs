@@ -10,4 +10,5 @@ public class ShopItem : ScriptableObject
 
     public int attackBonus;
     public int maxHPBonus;
+    public bool restoreFullHealth;
 }

@@ -1,9 +1,13 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 public class GameManager : MonoBehaviour
 {
+    private const string VictorySceneName = "Victory";
+    private const string VictoryScenePath = "Assets/Scenes/Victory.unity";
+
     public static GameManager Instance;
 
     public BattleManager battleManager;
@@ -41,13 +45,18 @@ public class GameManager : MonoBehaviour
         playerRuntimeService.SyncGoldFromPlayerData();
     }
 
-    public void DefeatMonster()
+    public bool DefeatMonster()
     {
         monstersDefeated++;
         Debug.Log("Defeated: " + monstersDefeated + "/" + monstersToWin);
 
         if (monstersDefeated >= monstersToWin)
+        {
             Debug.Log("You Win The Game!");
+            return true;
+        }
+
+        return false;
     }
 
     public void StartBattle(EnemyData enemyData, Enemy enemy)
@@ -71,15 +80,30 @@ public class GameManager : MonoBehaviour
         SetState(GameState.Explore);
     }
 
-    public void HandleBattleVictory(int goldReward, Enemy enemy)
+    public bool HandleBattleVictory(int goldReward, Enemy enemy)
     {
         AddGold(goldReward);
-        DefeatMonster();
+        bool hasWonGame = DefeatMonster();
 
         if (enemy != null)
             enemy.DefeatEnemy();
 
         SetState(GameState.Explore);
+        return hasWonGame;
+    }
+
+    public void LoadVictoryScene()
+    {
+        int buildIndex = SceneUtility.GetBuildIndexByScenePath(VictoryScenePath);
+
+        if (buildIndex >= 0)
+        {
+            SceneManager.LoadScene(buildIndex);
+            return;
+        }
+
+        Debug.LogWarning("Victory scene is not in Build Settings by path, trying by scene name instead.");
+        SceneManager.LoadScene(VictorySceneName);
     }
 
     public void HandlePlayerRespawn(Transform playerTransform, PlayerMovement playerMovement, Enemy enemy)

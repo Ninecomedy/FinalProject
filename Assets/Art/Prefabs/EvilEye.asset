@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ca97d1b84e910cc4cb9f4eeb3b922f37, type: 3}
+  m_Name: EvilEye
+  m_EditorClassIdentifier: Assembly-CSharp::EnemyData
+  enemyName: Evil Eye
+  maxHP: 35
+  attack: 14
+  goldReward: 18
+  canHeal: 0
+  healAmount: 15
+  healThresholdPercent: 0.5
+  healCooldownTurns: 2
+  critChance: 0
+  critDamageMultiplier: 2
+  critStatusText: CRIT!
+  decayChance: 0.2
+  playerDefenseDebuffPercent: 0.25
+  playerDefenseDebuffTurns: 2
+  decayStatusText: DECAY

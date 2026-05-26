@@ -10,6 +10,8 @@ public class TurnManager
     private readonly Dictionary<string, int> skillCooldowns = new Dictionary<string, int>();
     private float enemyAttackDebuffPercent;
     private int enemyAttackDebuffTurns;
+    private float playerDefenseDebuffPercent;
+    private int playerDefenseDebuffTurns;
 
     public void StartBattle(IReadOnlyList<SkillData> unlockedSkills)
     {
@@ -18,6 +20,8 @@ public class TurnManager
         BattleEnded = false;
         enemyAttackDebuffPercent = 0f;
         enemyAttackDebuffTurns = 0;
+        playerDefenseDebuffPercent = 0f;
+        playerDefenseDebuffTurns = 0;
         skillCooldowns.Clear();
 
         if (unlockedSkills == null)
@@ -70,6 +74,8 @@ public class TurnManager
         IsDefending = false;
         enemyAttackDebuffPercent = 0f;
         enemyAttackDebuffTurns = 0;
+        playerDefenseDebuffPercent = 0f;
+        playerDefenseDebuffTurns = 0;
         skillCooldowns.Clear();
     }
 
@@ -109,6 +115,44 @@ public class TurnManager
     public int GetEnemyAttackDebuffTurns()
     {
         return enemyAttackDebuffTurns;
+    }
+
+    public float GetPlayerDefenseDebuffPercent()
+    {
+        return playerDefenseDebuffTurns > 0 ? playerDefenseDebuffPercent : 0f;
+    }
+
+    public int GetPlayerDefenseDebuffTurns()
+    {
+        return playerDefenseDebuffTurns;
+    }
+
+    public bool HasPlayerDefenseDebuff()
+    {
+        return playerDefenseDebuffTurns > 0 && playerDefenseDebuffPercent > 0f;
+    }
+
+    public void ApplyPlayerDefenseDebuff(float debuffPercent, int debuffTurns)
+    {
+        if (debuffPercent <= 0f || debuffTurns <= 0)
+            return;
+
+        playerDefenseDebuffPercent = Mathf.Max(playerDefenseDebuffPercent, Mathf.Clamp01(debuffPercent));
+        playerDefenseDebuffTurns = Mathf.Max(playerDefenseDebuffTurns, debuffTurns);
+    }
+
+    public void CompletePlayerTurn()
+    {
+        if (playerDefenseDebuffTurns <= 0)
+            return;
+
+        playerDefenseDebuffTurns--;
+
+        if (playerDefenseDebuffTurns <= 0)
+        {
+            playerDefenseDebuffTurns = 0;
+            playerDefenseDebuffPercent = 0f;
+        }
     }
 
     public void CompleteEnemyTurn()

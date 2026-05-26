@@ -17,6 +17,7 @@ public class BattleUIManager
     private Button skillButton;
 
     private TMP_Text enemyStatusText;
+    private TMP_Text playerStatusText;
 
     public BattleUIManager(
         GameObject battleUI,
@@ -28,7 +29,8 @@ public class BattleUIManager
         Button attackButton,
         Button defendButton,
         Button skillButton,
-        TMP_Text enemyStatusText)
+        TMP_Text enemyStatusText,
+        TMP_Text playerStatusText)
     {
         this.battleUI = battleUI;
         this.turnText = turnText;
@@ -40,6 +42,7 @@ public class BattleUIManager
         this.defendButton = defendButton;
         this.skillButton = skillButton;
         this.enemyStatusText = enemyStatusText;
+        this.playerStatusText = playerStatusText;
     }
 
     public void ShowBattleUI()
@@ -161,5 +164,21 @@ public class BattleUIManager
 
         enemyStatusText.gameObject.SetActive(true);
         enemyStatusText.text = "ATK Down " + Mathf.RoundToInt(debuffPercent * 100f) + "% (" + turns + "T)";
+    }
+
+    public void UpdatePlayerStatus(float defenseDebuffPercent, int turns)
+    {
+        if (playerStatusText == null)
+            return;
+
+        if (defenseDebuffPercent <= 0f || turns <= 0)
+        {
+            playerStatusText.text = "";
+            playerStatusText.gameObject.SetActive(false);
+            return;
+        }
+
+        playerStatusText.gameObject.SetActive(true);
+        playerStatusText.text = "DECAY DEF -" + Mathf.RoundToInt(defenseDebuffPercent * 100f) + "% (" + turns + "T)";
     }
 }

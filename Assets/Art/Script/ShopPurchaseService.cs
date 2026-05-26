@@ -23,6 +23,9 @@ public class ShopPurchaseService
         playerData.maxHP += item.maxHPBonus;
         playerData.currentHP = Mathf.Min(playerData.currentHP + item.maxHPBonus, playerData.maxHP);
 
+        if (item.restoreFullHealth)
+            playerData.currentHP = playerData.maxHP;
+
         gameManager.PlayBuySfx();
         return true;
     }

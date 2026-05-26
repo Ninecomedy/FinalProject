@@ -75,7 +75,12 @@ public class ShopManager : MonoBehaviour
 
     private void EnsurePlayerData()
     {
-        if (playerData == null && GameManager.Instance != null)
-            playerData = GameManager.Instance.GetPlayerData();
+        if (GameManager.Instance == null)
+            return;
+
+        PlayerData sharedPlayerData = GameManager.Instance.GetPlayerData();
+
+        if (sharedPlayerData != null)
+            playerData = sharedPlayerData;
     }
 }
