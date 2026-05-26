@@ -13,20 +13,26 @@ public class ShopPurchaseService
 
     public bool TryPurchase(ShopItem item)
     {
-        if (gameManager == null || playerData == null || item == null)
+        if (gameManager == null || item == null)
+            return false;
+
+        PlayerData targetPlayerData = gameManager.GetPlayerData() ?? playerData;
+
+        if (targetPlayerData == null)
             return false;
 
         if (!gameManager.TrySpendGold(item.price))
             return false;
 
-        playerData.attack += item.attackBonus;
-        playerData.maxHP += item.maxHPBonus;
-        playerData.currentHP = Mathf.Min(playerData.currentHP + item.maxHPBonus, playerData.maxHP);
+        targetPlayerData.attack += item.attackBonus;
+        targetPlayerData.maxHP += item.maxHPBonus;
+        targetPlayerData.currentHP = Mathf.Min(targetPlayerData.currentHP + item.maxHPBonus, targetPlayerData.maxHP);
 
         if (item.restoreFullHealth)
-            playerData.currentHP = playerData.maxHP;
+            gameManager.RestorePlayerHealthToMax();
 
         gameManager.PlayBuySfx();
+        Debug.Log("Bought: " + item.itemName + " | HP " + targetPlayerData.currentHP + "/" + targetPlayerData.maxHP);
         return true;
     }
 }

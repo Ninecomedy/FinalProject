@@ -166,6 +166,12 @@ public class GameManager : MonoBehaviour
         playerRuntimeService.RefreshGoldUI();
     }
 
+    public void RestorePlayerHealthToMax()
+    {
+        EnsureDependencies();
+        playerRuntimeService.RestorePlayerHealthToMax();
+    }
+
     public IReadOnlyList<SkillData> GetUnlockedSkills()
     {
         return SkillTreeManager.Instance.GetUnlockedSkills();
@@ -306,9 +312,24 @@ public class GameManager : MonoBehaviour
             playerRuntimeService = new PlayerRuntimeService();
 
         playerRuntimeService.RefreshReferences(playerManager, goldManager);
+        SyncPlayerDataReferences();
 
         if (saveCoordinator == null)
             saveCoordinator = new GameSaveCoordinator(playerRuntimeService, NotifySkillTreeChanged);
+    }
+
+    private void SyncPlayerDataReferences()
+    {
+        PlayerData sharedPlayerData = playerRuntimeService != null ? playerRuntimeService.GetPlayerData() : null;
+
+        if (sharedPlayerData == null)
+            return;
+
+        if (shopManager != null)
+            shopManager.playerData = sharedPlayerData;
+
+        if (battleManager != null)
+            battleManager.playerData = sharedPlayerData;
     }
 
     private void SetState(GameState state)
